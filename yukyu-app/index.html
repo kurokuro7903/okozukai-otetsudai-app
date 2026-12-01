@@ -61,6 +61,14 @@
   .addrow { display:flex; gap:8px; margin:12px 0; }
   .addrow input { flex:1; border:1px solid #bbb; border-radius:8px; padding:10px; font-size:15px; }
   textarea.bulk { width:100%; border:1px solid #bbb; border-radius:8px; padding:10px; font-size:15px; }
+  .leave-row { display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px solid #eee; cursor:pointer; flex-wrap:wrap; }
+  .leave-date { font-weight:700; min-width:88px; }
+  .leave-name { font-weight:600; font-size:16px; }
+  .leave-kind { font-size:13px; border-radius:999px; padding:2px 10px; background:#e8f3ef; color:#2e7d6b; }
+  .leave-kind.half { background:#fff3e0; color:#a35b00; }
+  .leave-memo { font-size:13px; color:#666; }
+  .leave-empty { color:#888; font-size:14px; margin:4px 0; }
+  .subhead { font-size:15px; font-weight:700; margin:18px 0 4px; }
   footer { text-align:center; color:#777; font-size:13px; padding:14px 0 22px; }
   @media (max-width:700px) {
     table.cal td { height:84px; }
@@ -103,6 +111,14 @@
   </section>
 
   <section class="card">
+    <h2>📋 有休取得一覧</h2>
+    <div id="monthList"></div>
+    <div class="subhead" id="yearListTitle"></div>
+    <div id="yearList"></div>
+    <p style="font-size:13px;color:#666;margin:10px 0 0;">一覧の行をタップすると、その記録を編集できます。</p>
+  </section>
+
+  <section class="card">
     <h2>③ データのバックアップ・復元</h2>
     <p style="font-size:13px;color:#555;margin:0 0 10px;">データはこの端末の中だけに保存されます。ときどきバックアップを保存しておくと、端末を替えるときや万一のときに復元できます。</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -111,7 +127,7 @@
     </div>
   </section>
 </main>
-<footer>有休管理アプリ　バージョン6（タブレット版）<br>データはこのタブレットの中に保存されます</footer>
+<footer>有休管理アプリ　バージョン7（タブレット版）<br>データはこのタブレットの中に保存されます</footer>
 
 <!-- 有休入力ダイアログ -->
 <div class="overlay" id="leaveOverlay">
@@ -173,7 +189,9 @@
   "use strict";
   var KEY = "yukyuTabletV1";
   var KIND_LABEL = { full: "全日", am: "午前", pm: "午後" };
+  var KIND_LIST_LABEL = { full: "全日", am: "午前半休", pm: "午後半休" };
   var KIND_VALUE = { full: 1, am: 0.5, pm: 0.5 };
+  var DOW_LABEL = ["日", "月", "火", "水", "木", "金", "土"];
 
   function seed(){
     var names = ["松村","三木","斎藤","森","坂田","上田","福田","小松","上野","境","松本","千田","野上","立野","藤本","青木"];
@@ -292,6 +310,81 @@
       if (cellDate > daysInMonth && new Date(viewYear, viewMonth, cellDate).getDay() === 0) break;
     }
     renderStats();
+    renderLists();
+  }
+
+  // ---- 有休取得一覧 ----
+  function memberOrder(id){
+    for (var i = 0; i < data.members.length; i++){ if (data.members[i].id === id) return i; }
+    return 9999;
+  }
+  function sortedLeaves(list){
+    var arr = list.slice();
+    arr.sort(function(a, b){
+      if (a.date < b.date) return -1;
+      if (a.date > b.date) return 1;
+      return memberOrder(a.memberId) - memberOrder(b.memberId);
+    });
+    return arr;
+  }
+  function makeLeaveRow(l){
+    var row = document.createElement("div");
+    row.className = "leave-row";
+    var p = l.date.split("-");
+    var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    var dateEl = document.createElement("span");
+    dateEl.className = "leave-date";
+    dateEl.textContent = parseInt(p[1], 10) + "/" + parseInt(p[2], 10) + "（" + DOW_LABEL[dt.getDay()] + "）";
+    row.appendChild(dateEl);
+    var nameEl = document.createElement("span");
+    nameEl.className = "leave-name";
+    nameEl.textContent = memberName(l.memberId);
+    row.appendChild(nameEl);
+    var kindEl = document.createElement("span");
+    kindEl.className = "leave-kind" + (l.kind !== "full" ? " half" : "");
+    kindEl.textContent = KIND_LIST_LABEL[l.kind] || "全日";
+    row.appendChild(kindEl);
+    if (l.memo) {
+      var memoEl = document.createElement("span");
+      memoEl.className = "leave-memo";
+      memoEl.textContent = "📝 " + l.memo;
+      row.appendChild(memoEl);
+    }
+    row.addEventListener("click", function(){ openDialogFor(l.memberId, l.date); });
+    return row;
+  }
+  function fillLeaveList(el, list, emptyMsg){
+    el.innerHTML = "";
+    if (!list.length) {
+      var p = document.createElement("p");
+      p.className = "leave-empty";
+      p.textContent = emptyMsg;
+      el.appendChild(p);
+      return;
+    }
+    sortedLeaves(list).forEach(function(l){ el.appendChild(makeLeaveRow(l)); });
+  }
+  function renderLists(){
+    var monthEl = document.getElementById("monthList");
+    if (!monthEl) return;
+    var monthLeaves = data.leaves.filter(function(l){
+      var p = l.date.split("-");
+      return parseInt(p[0], 10) === viewYear && parseInt(p[1], 10) - 1 === viewMonth;
+    });
+    fillLeaveList(monthEl, monthLeaves, "この月の取得記録はありません");
+    var titleEl = document.getElementById("yearListTitle");
+    var yearEl = document.getElementById("yearList");
+    if (selectedId === null || !memberName(selectedId)) {
+      titleEl.textContent = "";
+      yearEl.innerHTML = "";
+      return;
+    }
+    titleEl.textContent = memberName(selectedId) + " さんの " + viewYear + "年の取得一覧";
+    var yearLeaves = data.leaves.filter(function(l){
+      if (l.memberId !== selectedId) return false;
+      return parseInt(l.date.split("-")[0], 10) === viewYear;
+    });
+    fillLeaveList(yearEl, yearLeaves, "この年の取得記録はありません");
   }
 
   function renderAll(){ renderChips(); renderCalendar(); }
