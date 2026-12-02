@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>忘年会幹事サポート｜名簿・割り勘・集金</title>
+<style>
+* { box-sizing: border-box;}
+body { margin:0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background:#f6f1ea; color:#333;}
+header { background:#8c2f2f; color:#fff; padding:14px 16px;}
+header h1 { margin:0; font-size:18px;}
+header p { margin:4px 0 0; font-size:12px; opacity:.92;}
+main { max-width:720px; margin:0 auto; padding:12px;}
+.card { background:#fff; border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.card h2 { margin:0 0 10px; font-size:15px; color:#8c2f2f;}
+.stats { display:flex; flex-wrap:wrap; gap:8px;}
+.stat { flex:1 1 30%; background:#fbf0e8; border-radius:10px; padding:10px; text-align:center;}
+.stat b { display:block; font-size:19px; color:#7a2727;}
+.stat span { font-size:11px; color:#666;}
+.big { background:#8c2f2f; border-radius:12px; padding:14px; color:#fff; text-align:center; margin-bottom:12px;}
+.big b { display:block; font-size:28px;}
+.big span { font-size:12px; opacity:.92;}
+label { display:block; font-size:12px; color:#666; margin:8px 0 4px;}
+input, select, textarea { width:100%; padding:9px; border:1px solid #ccc; border-radius:8px; font-size:14px; background:#fff;}
+textarea { min-height:64px;}
+.row { display:flex; gap:8px;}
+.row > div { flex:1;}
+button { border:none; border-radius:8px; padding:10px 14px; font-size:14px; cursor:pointer;}
+.primary { background:#8c2f2f; color:#fff; width:100%; margin-top:12px;}
+.sub { background:#eee3d5; color:#444;}
+.danger { background:#f3d9d2; color:#8a3b26;}
+.item { border:1px solid #e7ddd0; border-radius:10px; padding:10px; margin-bottom:8px;}
+.item.name { font-weight:bold; font-size:14px;}
+.item.meta { font-size:12px; color:#777; margin-top:2px;}
+.item.ops { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;}
+.item.ops button { padding:6px 10px; font-size:12px;}
+.item.ops select { width:auto; padding:6px; font-size:12px;}
+.item.ops label { display:inline-flex; align-items:center; gap:4px; margin:0; font-size:12px;}
+.item.ops input[type=checkbox] { width:auto;}
+.badge { display:inline-block; background:#fbf0e8; color:#7a2727; border-radius:999px; padding:1px 8px; font-size:11px; margin-right:4px;}
+.badge.warn { background:#fdf0ec; color:#8a3b26;}
+.badge.done { background:#e2efe2; color:#33691e;}
+.small { font-size:12px; color:#888;}
+#noticeText, #unpaidText { white-space:pre-wrap; background:#f6f1ea; border-radius:8px; padding:10px; font-size:13px;}
+.hidden { display:none;}
+table { width:100%; border-collapse:collapse; font-size:13px;}
+th, td { border-bottom:1px solid #eee; padding:7px 4px; text-align:left;}
+td.num, th.num { text-align:right;}
+</style>
+</head>
+<body>
+<header>
+<h1>🍻 忘年会幹事サポート</h1>
+<p>名簿・出欠・割り勘・集金をこれ1つで。幹事の計算を一瞬で終わらせる</p>
+</header>
+<main>
+
+<div class="big">
+<span>1人あたり（目安・一般）</span>
+<b id="perPersonBig">—</b>
+<span id="perPersonSub">金額と参加者を入れると自動で計算します</span>
+</div>
+
+<section class="card">
+<h2>いまの状況</h2>
+<div class="stats">
+<div class="stat"><b id="stTotal">-</b><span>集める合計（補助を引いた後）</span></div>
+<div class="stat"><b id="stCount">-</b><span>参加人数</span></div>
+<div class="stat"><b id="stCollected">-</b><span>集金済み</span></div>
+<div class="stat"><b id="stUnpaid">-</b><span>未払い人数</span></div>
+<div class="stat"><b id="stSurplus">-</b><span>端数（余り／不足）</span></div>
+<div class="stat"><b id="stNijikai">-</b><span>二次会 1人あたり</span></div>
+</div>
+</section>
+
+<section class="card">
+<h2>① 忘年会の情報</h2>
+<label>会の名前</label>
+<input id="evName" placeholder="例：〇〇部 忘年会">
+<div class="row">
+<div><label>日付</label><input id="evDate" type="date"></div>
+<div><label>開始時間</label><input id="evTime" type="time"></div>
+</div>
+<label>場所・お店</label>
+<input id="evPlace" placeholder="例：居酒屋〇〇 駅前店">
+<label>集金締切・メモ（任意）</label>
+<input id="evMemo" placeholder="例：会費は当日現金で／締切 12月20日">
+</section>
+
+<section class="card">
+<h2>② 金額を入れる</h2>
+<div id="expList"></div>
+<div class="row">
+<div><label>内訳の名前</label><input id="exLabel" placeholder="例：コース＋飲み放題"></div>
+<div><label>金額（円）</label><input id="exAmount" type="number" min="0" placeholder="例：88000"></div>
+</div>
+<button class="sub" id="exAddBtn" style="width:100%;margin-top:10px;">内訳を追加する</button>
+<label>会社補助・積立など（引く金額・円）</label>
+<input id="subsidy" type="number" min="0" placeholder="なければ 0">
+<label>二次会の合計金額（円・任意）</label>
+<input id="nijikaiTotal" type="number" min="0" placeholder="二次会がある場合だけ">
+<p class="small">※内訳の合計 − 補助 ＝ みんなで集める合計になります。</p>
+</section>
+
+<section class="card">
+<h2>③ 割り勘の設定</h2>
+<label>割り方</label>
+<select id="calcMode">
+<option value="equal">均等割り（全員同じ金額）</option>
+<option value="weighted">傾斜割り（区分で差をつける）</option>
+</select>
+<div id="weightBox" class="hidden">
+<p class="small">負担の重さです。一般を1.0として、上司は多め・新人は少なめなどに調整できます。</p>
+<div class="row">
+<div><label>一般</label><input id="wGeneral" type="number" step="0.1" min="0"></div>
+<div><label>上司・ゲスト</label><input id="wBoss" type="number" step="0.1" min="0"></div>
+</div>
+<div class="row">
+<div><label>新人・若手</label><input id="wJunior" type="number" step="0.1" min="0"></div>
+<div><label>幹事</label><input id="wKanji" type="number" step="0.1" min="0"></div>
+</div>
+</div>
+<div class="row">
+<div>
+<label>端数の丸め方</label>
+<select id="roundUnit">
+<option value="1">1円単位（ぴったり）</option>
+<option value="100" selected>100円単位</option>
+<option value="500">500円単位</option>
+<option value="1000">1,000円単位</option>
+</select>
+</div>
+<div>
+<label>丸めの方向</label>
+<select id="roundMode">
+<option value="ceil" selected>切り上げ（不足しない）</option>
+<option value="round">四捨五入</option>
+<option value="floor">切り捨て</option>
+</select>
+</div>
+</div>
+<div id="calcTable" style="margin-top:10px;"></div>
+<p class="small">※切り上げで出た余りは、幹事預かり・景品代・二次会の足しにするのがおすすめです。アプリ上に「端数」として表示されます。</p>
+</section>
+
+<section class="card">
+<h2>④ 名簿（参加者）</h2>
+<label>まとめて追加（1行に1人、名前だけ貼り付けでOK）</label>
+<textarea id="bulkText" placeholder="田中さん&#10;佐藤さん&#10;鈴木さん"></textarea>
+<button class="sub" id="bulkBtn" style="width:100%;margin-top:8px;">まとめて追加する</button>
+<div class="row" style="margin-top:6px;">
+<div><label>名前（1人ずつ追加）</label><input id="mName" placeholder="例：田中さん"></div>
+<div>
+<label>区分</label>
+<select id="mCat">
+<option>一般</option><option>上司・ゲスト</option><option>新人・若手</option><option>幹事</option>
+</select>
+</div>
+</div>
+<button class="primary" id="mAddBtn">参加者を追加する</button>
+<div id="memberList" style="margin-top:12px;"></div>
+<p class="small">各カードで「参加／未定／欠席」「二次会」「支払い済み」を切り替えられます。欠席の人は計算に入りません。</p>
+</section>
+
+<section class="card">
+<h2>⑤ 案内文を作る（LINE・メール用）</h2>
+<p class="small">会の情報と1人あたり金額から、そのまま送れる案内文を作ります。</p>
+<button class="sub" id="noticeBtn" style="width:100%;">案内文を作る</button>
+<div id="noticeText" class="hidden" style="margin-top:10px;"></div>
+<button class="sub hidden" id="noticeCopyBtn" style="width:100%;margin-top:8px;">案内文をコピー</button>
+<h2 style="margin-top:16px;">未払いの人リスト</h2>
+<button class="sub" id="unpaidBtn" style="width:100%;">未払いリストを作る</button>
+<div id="unpaidText" class="hidden" style="margin-top:10px;"></div>
+<button class="sub hidden" id="unpaidCopyBtn" style="width:100%;margin-top:8px;">未払いリストをコピー</button>
+</section>
+
+<section class="card">
+<h2>バックアップ</h2>
+<p class="small">データはこの端末のブラウザに保存されます。別の端末で使うときは、書き出して移してください。</p>
+<button class="sub" id="exportBtn" style="width:100%;">バックアップを書き出す</button>
+<textarea id="backupText" placeholder="ここにバックアップが表示されます。復元するときは貼り付けて下のボタンを押してください。"></textarea>
+<button class="sub" id="importBtn" style="width:100%;margin-top:8px;">貼り付けた内容で復元する</button>
+<button class="danger" id="resetBtn" style="width:100%;margin-top:8px;">全部リセットする</button>
+</section>
+  <p class="small" style="text-align:center;">忘年会幹事サポート バージョン1（GitHub Pages版）</p>
+</main>
+
+<script>
+var KEY = 'bonenkaiKanjiV1';
+var CATS = ['一般','上司・ゲスト','新人・若手','幹事'];
+var WKEY = { '一般':'general', '上司・ゲスト':'boss', '新人・若手':'junior', '幹事':'kanji'};
+var state = load();
+
+function seed() {
+return {
+event: { name:'', date:'', time:'', place:'', memo:''},
+expenses: [],
+subsidy: 0,
+nijikaiTotal: 0,
+calcMode: 'equal',
+weights: { general:1, boss:1.5, junior:0.5, kanji:1},
+roundUnit: 100,
+roundMode: 'ceil',
+members: []
+};
+}
+function uid() { return 'i' + Date.now().toString(36) + Math.floor(Math.random()*100000).toString(36);}
+function load() {
+try {
+var raw = localStorage.getItem(KEY);
+if (raw) { var s = JSON.parse(raw); if (s && s.members) return Object.assign(seed(), s);}
+} catch(e) {}
+return seed();
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state));}
+function esc(s) { return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function yen(n) { return (n==null||isNaN(n))? '—': Math.round(n).toLocaleString('ja-JP') + '円';}
+function numVal(id) { var v = parseFloat(document.getElementById(id).value); return isNaN(v)?0:v;}
+
+function roundAmount(v) {
+var u = state.roundUnit || 1;
+if (u <= 1) return Math.round(v);
+var q = v / u;
+if (state.roundMode === 'ceil') q = Math.ceil(q - 1e-9);
+else if (state.roundMode === 'floor') q = Math.floor(q + 1e-9);
+else q = Math.round(q);
+return q * u;
+}
+
+/* 計算の本体：参加者ごとの負担額を返す */
+function calc() {
+var gross = state.expenses.reduce(function(a,e){ return a + (e.amount||0);}, 0);
+var total = Math.max(0, gross - (state.subsidy||0));
+var attendees = state.members.filter(function(m){ return m.attend === '参加';});
+var sumW = 0;
+attendees.forEach(function(m){
+var w = state.calcMode === 'weighted'? (state.weights[WKEY[m.cat]] || 1): 1;
+sumW += w;
+});
+var dues = {}; /* memberId -> 一次会の負担額 */
+attendees.forEach(function(m){
+if (!sumW) { dues[m.id] = 0; return;}
+var w = state.calcMode === 'weighted'? (state.weights[WKEY[m.cat]] || 1): 1;
+dues[m.id] = roundAmount(total * w / sumW);
+});
+/* 1円単位のときは端数を先頭の参加者で調整して合計をぴったりにする */
+if ((state.roundUnit||1) <= 1 && attendees.length) {
+var s = attendees.reduce(function(a,m){ return a + dues[m.id];}, 0);
+dues[attendees[0].id] += (total - s);
+}
+var collectedDue = attendees.reduce(function(a,m){ return a + (dues[m.id]||0);}, 0);
+
+var nijikaiMembers = attendees.filter(function(m){ return m.nijikai;});
+var nijikaiPer = 0, nijikaiDues = {};
+if (state.nijikaiTotal > 0 && nijikaiMembers.length) {
+nijikaiPer = roundAmount(state.nijikaiTotal / nijikaiMembers.length);
+nijikaiMembers.forEach(function(m){ nijikaiDues[m.id] = nijikaiPer;});
+if ((state.roundUnit||1) <= 1) {
+var s2 = nijikaiMembers.reduce(function(a,m){ return a + nijikaiDues[m.id];}, 0);
+nijikaiDues[nijikaiMembers[0].id] += (state.nijikaiTotal - s2);
+nijikaiPer = nijikaiDues[nijikaiMembers[0].id];
+}
+}
+var totalDue = {}; /* 一次会＋二次会 */
+state.members.forEach(function(m){ totalDue[m.id] = (dues[m.id]||0) + (nijikaiDues[m.id]||0);});
+
+var paidSum = 0, unpaid = [];
+attendees.forEach(function(m){
+if (m.paid) paidSum += totalDue[m.id];
+else unpaid.push(m);
+});
+return {
+gross: gross, total: total, attendees: attendees,
+dues: dues, nijikaiDues: nijikaiDues, totalDue: totalDue,
+nijikaiPer: nijikaiPer, nijikaiCount: nijikaiMembers.length,
+surplus: collectedDue - total,
+paidSum: paidSum, unpaid: unpaid
+};
+}
+
+function render() {
+/* フォームへ反映（入力中は上書きしない要素だけ） */
+document.getElementById('calcMode').value = state.calcMode;
+document.getElementById('weightBox').className = state.calcMode === 'weighted'? '': 'hidden';
+document.getElementById('wGeneral').value = state.weights.general;
+document.getElementById('wBoss').value = state.weights.boss;
+document.getElementById('wJunior').value = state.weights.junior;
+document.getElementById('wKanji').value = state.weights.kanji;
+document.getElementById('roundUnit').value = String(state.roundUnit);
+document.getElementById('roundMode').value = state.roundMode;
+
+renderExpenses(); renderMembers(); renderCalc();
+}
+function renderExpenses() {
+var el = document.getElementById('expList');
+if (!state.expenses.length) { el.innerHTML = '<p class="small">まだ内訳がありません。下から追加してください（例：コース＋飲み放題 88,000円）。</p>'; return;}
+el.innerHTML = state.expenses.map(function(e){
+return '<div class="item"><div class="name">' + esc(e.label) + '</div><div class="meta">' + yen(e.amount) + '</div>' +
+'<div class="ops"><button class="danger" onclick="delExpense(\'' + e.id + '\')">削除</button></div></div>';
+}).join('');
+}
+function renderMembers() {
+var el = document.getElementById('memberList');
+var r = calc();
+if (!state.members.length) { el.innerHTML = '<p class="small">まだ参加者がいません。まとめて追加が便利です。</p>'; return;}
+el.innerHTML = state.members.map(function(m){
+var due = r.totalDue[m.id];
+var badges = '<span class="badge">' + esc(m.cat) + '</span>' +
+(m.attend === '参加'? '<span class="badge done">参加</span>': m.attend === '欠席'? '<span class="badge warn">欠席</span>': '<span class="badge">未定</span>') +
+(m.paid? '<span class="badge done">支払い済み</span>': '');
+var meta = m.attend === '参加'? ('負担額：' + yen(due) + (r.nijikaiDues[m.id]? '（一次会 ' + yen(r.dues[m.id]) + ' ＋ 二次会 ' + yen(r.nijikaiDues[m.id]) + '）': '')): '負担額：—';
+return '<div class="item"><div class="name">' + esc(m.name) + '</div><div>' + badges + '</div><div class="meta">' + esc(meta) + '</div>' +
+'<div class="ops">' +
+'<select onchange="setAttend(\'' + m.id + '\', this.value)">' +
+['参加','未定','欠席'].map(function(a){ return '<option' + (m.attend===a?' selected':'') + '>' + a + '</option>';}).join('') +
+'</select>' +
+'<select onchange="setCat(\'' + m.id + '\', this.value)">' +
+CATS.map(function(c){ return '<option' + (m.cat===c?' selected':'') + '>' + c + '</option>';}).join('') +
+'</select>' +
+'<label><input type="checkbox"' + (m.nijikai?' checked':'') + ' onchange="setNijikai(\'' + m.id + '\', this.checked)"> 二次会</label>' +
+'<label><input type="checkbox"' + (m.paid?' checked':'') + ' onchange="setPaid(\'' + m.id + '\', this.checked)"> 支払い済み</label>' +
+'<button class="danger" onclick="delMember(\'' + m.id + '\')">削除</button>' +
+'</div></div>';
+}).join('');
+}
+function renderCalc() {
+var r = calc();
+document.getElementById('stTotal').textContent = yen(r.total);
+document.getElementById('stCount').textContent = r.attendees.length + '人';
+document.getElementById('stCollected').textContent = yen(r.paidSum);
+document.getElementById('stUnpaid').textContent = r.unpaid.length + '人';
+document.getElementById('stSurplus').textContent = (r.surplus >= 0? '＋': '−') + yen(Math.abs(r.surplus)).replace('円','') + '円';
+document.getElementById('stNijikai').textContent = r.nijikaiCount? yen(r.nijikaiPer): '—';
+
+var general = r.attendees.filter(function(m){ return m.cat === '一般';})[0] || r.attendees[0];
+var big = general? r.dues[general.id]: null;
+document.getElementById('perPersonBig').textContent = big!= null? yen(big): '—';
+document.getElementById('perPersonSub').textContent = r.attendees.length?
+('集める合計 ' + yen(r.total) + ' ÷ 参加 ' + r.attendees.length + '人' + (state.calcMode==='weighted'? '（傾斜割り）': '（均等割り）')):
+'金額と参加者を入れると自動で計算します';
+
+var box = document.getElementById('calcTable');
+if (!r.attendees.length) { box.innerHTML = ''; return;}
+var byCat = {};
+r.attendees.forEach(function(m){
+if (!byCat[m.cat]) byCat[m.cat] = { count:0, due: r.dues[m.id]};
+byCat[m.cat].count++;
+});
+var rows = Object.keys(byCat).map(function(c){
+return '<tr><td>' + esc(c) + '</td><td class="num">' + byCat[c].count + '人</td><td class="num">' + yen(byCat[c].due) + '</td></tr>';
+}).join('');
+box.innerHTML = '<table><tr><th>区分</th><th class="num">人数</th><th class="num">1人あたり（一次会）</th></tr>' + rows + '</table>' +
+(r.nijikaiCount? '<p class="small">二次会：' + r.nijikaiCount + '人で ' + yen(state.nijikaiTotal) + ' → 1人 ' + yen(r.nijikaiPer) + '</p>': '');
+}
+
+/* --- 操作 --- */
+function findMember(id) { var f=null; state.members.forEach(function(m){ if(m.id===id) f=m;}); return f;}
+function setAttend(id, v) { var m=findMember(id); if(m){ m.attend=v; save(); render();}}
+function setCat(id, v) { var m=findMember(id); if(m){ m.cat=v; save(); render();}}
+function setNijikai(id, v) { var m=findMember(id); if(m){ m.nijikai=v; save(); render();}}
+function setPaid(id, v) { var m=findMember(id); if(m){ m.paid=v; save(); render();}}
+function delMember(id) { if(!confirm('この参加者を削除しますか？')) return; state.members = state.members.filter(function(m){ return m.id!==id;}); save(); render();}
+function delExpense(id) { state.expenses = state.expenses.filter(function(e){ return e.id!==id;}); save(); render();}
+
+function bindText(id, key) {
+var el = document.getElementById(id);
+el.value = state.event[key] || '';
+el.addEventListener('input', function(){ state.event[key] = el.value; save();});
+}
+bindText('evName','name'); bindText('evDate','date'); bindText('evTime','time'); bindText('evPlace','place'); bindText('evMemo','memo');
+document.getElementById('subsidy').value = state.subsidy || '';
+document.getElementById('subsidy').addEventListener('input', function(){ state.subsidy = numVal('subsidy'); save(); renderMembers(); renderCalc();});
+document.getElementById('nijikaiTotal').value = state.nijikaiTotal || '';
+document.getElementById('nijikaiTotal').addEventListener('input', function(){ state.nijikaiTotal = numVal('nijikaiTotal'); save(); renderMembers(); renderCalc();});
+
+document.getElementById('exAddBtn').addEventListener('click', function(){
+var label = document.getElementById('exLabel').value.trim();
+var amount = numVal('exAmount');
+if (!label) { alert('内訳の名前を入れてください'); return;}
+if (!amount) { alert('金額を入れてください'); return;}
+state.expenses.push({ id: uid(), label: label, amount: amount});
+document.getElementById('exLabel').value = ''; document.getElementById('exAmount').value = '';
+save(); render();
+});
+document.getElementById('mAddBtn').addEventListener('click', function(){
+var name = document.getElementById('mName').value.trim();
+if (!name) { alert('名前を入れてください'); return;}
+state.members.push({ id: uid(), name: name, cat: document.getElementById('mCat').value, attend:'参加', nijikai:false, paid:false});
+document.getElementById('mName').value = '';
+save(); render();
+});
+document.getElementById('bulkBtn').addEventListener('click', function(){
+var lines = document.getElementById('bulkText').value.split(/\n/).map(function(s){ return s.trim();}).filter(Boolean);
+if (!lines.length) { alert('名前を1行に1人ずつ入れてください'); return;}
+lines.forEach(function(name){ state.members.push({ id: uid(), name: name, cat:'一般', attend:'参加', nijikai:false, paid:false});});
+document.getElementById('bulkText').value = '';
+save(); render();
+alert(lines.length + '人を追加しました');
+});
+document.getElementById('calcMode').addEventListener('change', function(){ state.calcMode = this.value; save(); render();});
+['wGeneral','wBoss','wJunior','wKanji'].forEach(function(id){
+document.getElementById(id).addEventListener('input', function(){
+state.weights = { general: numVal('wGeneral')||0, boss: numVal('wBoss')||0, junior: numVal('wJunior')||0, kanji: numVal('wKanji')||0};
+save(); renderMembers(); renderCalc();
+});
+});
+document.getElementById('roundUnit').addEventListener('change', function(){ state.roundUnit = parseInt(this.value,10); save(); render();});
+document.getElementById('roundMode').addEventListener('change', function(){ state.roundMode = this.value; save(); render();});
+
+function weekday(dateStr) {
+if (!dateStr) return '';
+var d = new Date(dateStr + 'T00:00:00');
+return '（' + ['日','月','火','水','木','金','土'][d.getDay()] + '）';
+}
+document.getElementById('noticeBtn').addEventListener('click', function(){
+var r = calc();
+var general = r.attendees.filter(function(m){ return m.cat === '一般';})[0] || r.attendees[0];
+var fee = general? r.totalDue[general.id]: null;
+var lines = [];
+lines.push('');
+if (state.event.date) lines.push('日時：' + state.event.date + weekday(state.event.date) + (state.event.time? ' ' + state.event.time + '〜': ''));
+if (state.event.place) lines.push('場所：' + state.event.place);
+lines.push('会費：' + (fee!= null? yen(fee): '未定') + '（1人あたり）');
+if (state.calcMode === 'weighted') lines.push('※区分によって金額が異なる場合があります。個別にご案内します。');
+if (r.nijikaiCount) lines.push('二次会：1人 ' + yen(r.nijikaiPer) + '（参加者のみ）');
+if (state.event.memo) lines.push(state.event.memo);
+lines.push('参加の可否は幹事までご連絡ください。よろしくお願いします！');
+var box = document.getElementById('noticeText');
+box.textContent = lines.join('\n'); box.className = '';
+var btn = document.getElementById('noticeCopyBtn'); btn.className = 'sub'; btn.style.width='100%'; btn.style.marginTop='8px';
+});
+document.getElementById('noticeCopyBtn').addEventListener('click', function(){
+var t = document.getElementById('noticeText').textContent;
+if (navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ alert('コピーしました');});
+});
+document.getElementById('unpaidBtn').addEventListener('click', function(){
+var r = calc();
+var box = document.getElementById('unpaidText');
+if (!r.unpaid.length) { box.textContent = '未払いの人はいません 🎉';}
+else {
+box.textContent = '未払い（' + r.unpaid.length + '人）\n' + r.unpaid.map(function(m){ return '・' + m.name + '：' + yen(r.totalDue[m.id]);}).join('\n');
+}
+box.className = '';
+var btn = document.getElementById('unpaidCopyBtn'); btn.className = 'sub'; btn.style.width='100%'; btn.style.marginTop='8px';
+});
+document.getElementById('unpaidCopyBtn').addEventListener('click', function(){
+var t = document.getElementById('unpaidText').textContent;
+if (navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ alert('コピーしました');});
+});
+document.getElementById('exportBtn').addEventListener('click', function(){
+document.getElementById('backupText').value = JSON.stringify(state);
+alert('バックアップを表示しました。コピーして安全な場所に保存してください。');
+});
+document.getElementById('importBtn').addEventListener('click', function(){
+try {
+var s = JSON.parse(document.getElementById('backupText').value);
+if (!s ||!s.members) throw new Error('bad');
+state = Object.assign(seed(), s); save();
+document.getElementById('subsidy').value = state.subsidy || '';
+document.getElementById('nijikaiTotal').value = state.nijikaiTotal || '';
+bindRefreshEvent();
+render();
+alert('復元しました');
+} catch(e) { alert('復元できませんでした。バックアップの内容を確認してください。');}
+});
+function bindRefreshEvent() {
+document.getElementById('evName').value = state.event.name || '';
+document.getElementById('evDate').value = state.event.date || '';
+document.getElementById('evTime').value = state.event.time || '';
+document.getElementById('evPlace').value = state.event.place || '';
+document.getElementById('evMemo').value = state.event.memo || '';
+}
+document.getElementById('resetBtn').addEventListener('click', function(){
+if (!confirm('全部リセットしますか？名簿も金額も消えます。')) return;
+state = seed(); save();
+document.getElementById('subsidy').value = ''; document.getElementById('nijikaiTotal').value = '';
+bindRefreshEvent(); render();
+});
+
+render();
+</script>
+</body>
+</html>
