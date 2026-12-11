@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>社内チャット</title>
+<style>
+:root{--green:#06c755;--green-d:#05a648;--bg:#eef1f4;--chat-bg:#93b8d6;--ink:#1c2733;--sub:#7a8794;--line:#e3e8ec;--red:#f04438}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);font-size:16px}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,textarea{font-family:inherit;font-size:16px}
+.hidden{display:none!important}
+/* ---------- auth ---------- */
+#auth{height:100%;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#0bbf5f,#078a6d)}
+.card{background:#fff;border-radius:20px;padding:28px 24px;width:100%;max-width:400px;box-shadow:0 12px 40px rgba(0,0,0,.25);max-height:94vh;overflow:auto}
+.logo{font-size:44px;text-align:center}
+h1{font-size:22px;text-align:center;margin:6px 0 2px}
+.lead{text-align:center;color:var(--sub);font-size:13px;margin:0 0 18px;line-height:1.6}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px;font-weight:700}
+.field input{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;outline:none}
+.field input:focus{border-color:var(--green)}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;background:var(--green);color:#fff;font-size:16px;font-weight:700}
+.btn:active{background:var(--green-d)}
+.btn.sub{background:#eef3f0;color:var(--green-d);margin-top:10px}
+.btn.danger{background:#fdeceb;color:var(--red)}
+.err{color:var(--red);font-size:13px;min-height:18px;text-align:center;margin:8px 0}
+.note{font-size:12px;color:var(--sub);line-height:1.7;background:#f6f8f7;border-radius:10px;padding:10px 12px;margin-top:14px}
+textarea.cfg{width:100%;height:130px;border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:12px}
+/* ---------- app layout ---------- */
+#app{height:100%;display:flex}
+#side{width:340px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column}
+#sideHead{padding:14px 16px 8px;display:flex;align-items:center;gap:10px}
+#sideHead .ttl{font-size:19px;font-weight:800;flex:1}
+.iconBtn{width:38px;height:38px;border-radius:50%;background:#f0f3f1;font-size:18px;display:flex;align-items:center;justify-content:center;flex:none}
+#tabs{display:flex;gap:6px;padding:4px 16px 10px}
+.tab{flex:1;padding:9px;border-radius:10px;background:#f0f3f1;font-weight:700;color:var(--sub);font-size:14px;position:relative}
+.tab.on{background:var(--green);color:#fff}
+.tab .bdg{position:absolute;top:-5px;right:-3px;background:var(--red);color:#fff;font-size:11px;min-width:19px;height:19px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+#searchBox{padding:0 16px 10px}
+#searchBox input{width:100%;padding:10px 14px;border:none;background:#f0f3f1;border-radius:10px;outline:none}
+#list{flex:1;overflow:auto}
+.row{display:flex;gap:12px;padding:12px 16px;align-items:center;width:100%;text-align:left}
+.row:active,.row.on{background:#f2f8f4}
+.avatar{width:50px;height:50px;border-radius:17px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:19px;position:relative}
+.avatar .dot{position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;border-radius:50%;background:#22c55e;border:2.5px solid #fff}
+.rowMain{flex:1;min-width:0}
+.rowName{font-weight:700;font-size:15.5px;display:flex;gap:6px;align-items:center}
+.rowSub{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.rowMeta{text-align:right;flex:none}
+.rowTime{font-size:11.5px;color:var(--sub)}
+.unread{margin-top:5px;background:var(--green);color:#fff;font-size:11.5px;font-weight:700;min-width:21px;height:21px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.tag{font-size:10.5px;background:#e8f7ee;color:var(--green-d);border-radius:6px;padding:2px 6px;font-weight:700}
+.tag.admin{background:#fff3d6;color:#9a6a00}
+.empty{padding:36px 24px;text-align:center;color:var(--sub);line-height:1.8;font-size:14px}
+#meBar{border-top:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px;font-size:14px}
+#meBar .avatar{width:36px;height:36px;border-radius:12px;font-size:15px}
+/* ---------- chat ---------- */
+#chat{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--chat-bg)}
+#chatHead{background:rgba(255,255,255,.96);padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(0,0,0,.06);z-index:3}
+#chatTitle{font-weight:800;font-size:16.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatSub{font-size:12px;color:var(--sub);font-weight:400}
+#backBtn{display:none;font-size:24px;padding:2px 6px}
+#msgs{flex:1;overflow:auto;padding:16px 14px 8px}
+#noRoom{flex:1;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;text-shadow:0 1px 4px rgba(0,0,0,.25);text-align:center;padding:24px;line-height:1.9}
+.dateSep{text-align:center;margin:14px 0}
+.dateSep span{background:rgba(0,0,0,.22);color:#fff;font-size:11.5px;padding:4px 12px;border-radius:11px}
+.msgRow{display:flex;gap:8px;margin-bottom:12px;align-items:flex-end}
+.msgRow.me{flex-direction:row-reverse}
+.msgRow .avatar{width:38px;height:38px;border-radius:13px;font-size:15px}
+.bubbleWrap{max-width:min(72%,520px);display:flex;flex-direction:column}
+.msgRow.me .bubbleWrap{align-items:flex-end}
+.senderName{font-size:12px;color:#33506b;margin:0 0 3px 2px;font-weight:700}
+.bubble{background:#fff;border-radius:17px;padding:10px 13px;line-height:1.55;word-break:break-word;white-space:pre-wrap;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.12);text-align:left}
+.msgRow.me .bubble{background:#8de969}
+.bubble.stamp{background:none;box-shadow:none;font-size:74px;line-height:1.1;padding:2px}
+.bubble img{max-width:100%;border-radius:12px;display:block}
+.bubble .deleted{color:var(--sub);font-style:italic}
+.replyQuote{background:rgba(0,0,0,.07);border-left:3px solid var(--green-d);border-radius:8px;padding:6px 9px;font-size:12.5px;color:#445;margin-bottom:7px;white-space:pre-wrap;word-break:break-word}
+.msgMeta{font-size:11px;color:#2f4d68;margin:3px 2px 0;display:flex;gap:6px;align-items:center}
+.reacts{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+.react{background:rgba(255,255,255,.92);border-radius:12px;padding:2px 8px;font-size:12.5px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.react.mine{background:#d9f7c9;outline:1.5px solid var(--green)}
+.msgActions{display:flex;gap:2px;opacity:.85}
+.msgActions button{font-size:13px;background:rgba(255,255,255,.75);border-radius:9px;padding:2px 7px}
+#replyBar{background:#fff;border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:10px;align-items:center;font-size:13px}
+#replyBar .q{flex:1;color:#445;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#composer{background:#fff;padding:9px 10px calc(9px + env(safe-area-inset-bottom));display:flex;gap:7px;align-items:flex-end;border-top:1px solid var(--line)}
+#composer .iconBtn{width:42px;height:42px;font-size:21px}
+#input{flex:1;border:1.5px solid var(--line);border-radius:21px;padding:11px 15px;outline:none;resize:none;max-height:120px;line-height:1.45}
+#input:focus{border-color:var(--green)}
+#sendBtn{width:46px;height:46px;border-radius:50%;background:var(--green);color:#fff;font-size:19px;flex:none}
+#sendBtn:disabled{background:#c9d4cc}
+#stampPanel{background:#fff;border-top:1px solid var(--line);padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+#stampPanel button{font-size:38px;padding:8px;border-radius:14px}
+#stampPanel button:active{background:#f0f7f2}
+/* ---------- modal ---------- */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px;max-height:88vh;overflow:auto}
+.sheet h2{margin:0 0 14px;font-size:18px}
+.pickRow{display:flex;align-items:center;gap:12px;padding:10px 4px;width:100%;text-align:left}
+.pickRow .avatar{width:42px;height:42px;border-radius:14px;font-size:16px}
+.check{width:26px;height:26px;border-radius:50%;border:2px solid #cfd8d2;margin-left:auto;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex:none}
+.check.on{background:var(--green);border-color:var(--green)}
+.miniBtn{padding:7px 13px;border-radius:9px;background:var(--green);color:#fff;font-weight:700;font-size:13.5px}
+.miniBtn.gray{background:#eef1f0;color:#556}
+.miniBtn.red{background:#fdeceb;color:var(--red)}
+@media(max-width:760px){
+  #side{width:100%;border-right:none}
+  #chat{display:none}
+  body.inChat #side{display:none}
+  body.inChat #chat{display:flex}
+  #backBtn{display:block}
+  .bubbleWrap{max-width:78%}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 認証 ===== -->
+<div id="auth">
+  <div class="card">
+    <div class="logo">💬</div>
+    <h1>社内チャット</h1>
+    <p class="lead">電話番号は不要です。<br>IDとパスワードだけで使えます。</p>
+
+    <div id="setupBox" class="hidden">
+      <p class="note" style="margin:0 0 12px">初期設定がまだです。Firebaseの <b>firebaseConfig</b> を貼り付けると、この端末で試せます。みんなの端末で使えるようにするには、この設定を天才に送ってください（公開鍵のようなもので、パスワードではありません）。</p>
+      <textarea class="cfg" id="cfgInput" placeholder='apiKey: "AIza...", authDomain: "...", projectId: "..." を含む部分を貼り付け'></textarea>
+      <div class="err" id="cfgErr"></div>
+      <button class="btn" id="cfgSave">この設定で始める</button>
+    </div>
+
+    <div id="loginBox" class="hidden">
+      <div class="field" id="nameField"><label>名前（みんなに表示されます）</label><input id="inName" placeholder="例：坂田" autocomplete="name"></div>
+      <div class="field"><label>ID（半角英数字）</label><input id="inId" placeholder="例：sakata" autocomplete="username" autocapitalize="none"></div>
+      <div class="field"><label>パスワード（6文字以上）</label><input id="inPw" type="password" placeholder="忘れないものを" autocomplete="current-password"></div>
+      <div class="err" id="authErr"></div>
+      <button class="btn" id="mainBtn">新規登録して始める</button>
+      <button class="btn sub" id="toggleBtn">すでに登録済みの方はログイン</button>
+      <p class="note">最初に登録した人が管理者になります。2人目からは、管理者の承認後に使えます。<br>パスワードはメモしておいてください（メール登録ではないため、忘れると再発行できません）。</p>
+    </div>
+
+    <div id="pendingBox" class="hidden">
+      <p class="lead" style="font-size:15px;color:var(--ink)">⏳ 管理者の承認待ちです</p>
+      <p class="note">管理者がアプリの「友だち」タブから承認すると、自動でこの画面が切り替わります。</p>
+      <button class="btn sub" id="pendingLogout">ログアウト</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== アプリ ===== -->
+<div id="app" class="hidden">
+  <aside id="side">
+    <div id="sideHead">
+      <div class="ttl">社内チャット</div>
+      <button class="iconBtn" id="soundBtn" title="通知音">🔔</button>
+      <button class="iconBtn" id="newGroupBtn" title="グループ作成">👥</button>
+    </div>
+    <div id="tabs">
+      <button class="tab on" id="tabTalks">トーク</button>
+      <button class="tab" id="tabFriends">友だち</button>
+    </div>
+    <div id="searchBox"><input id="search" placeholder="🔍 名前・トークを検索"></div>
+    <div id="list"></div>
+    <div id="meBar"></div>
+  </aside>
+
+  <main id="chat">
+    <div id="noRoom">左のトークを選ぶか、<br>「友だち」から相手を選んでください 💬</div>
+    <div id="chatMain" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div id="chatHead">
+        <button id="backBtn">‹</button>
+        <div id="chatTitle"></div>
+        <button class="iconBtn" id="roomSearchBtn" title="トーク内検索">🔍</button>
+      </div>
+      <div id="msgs"></div>
+      <div id="replyBar" class="hidden"><span>↩️</span><span class="q" id="replyText"></span><button id="replyCancel">✕</button></div>
+      <div id="stampPanel" class="hidden"></div>
+      <div id="composer">
+        <button class="iconBtn" id="photoBtn" title="写真">🖼️</button>
+        <button class="iconBtn" id="stampBtn" title="スタンプ">😊</button>
+        <textarea id="input" rows="1" placeholder="メッセージを入力"></textarea>
+        <button id="sendBtn" disabled>➤</button>
+        <input type="file" id="fileInput" accept="image/*" class="hidden">
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="modal" class="hidden"><div class="sheet" id="sheet"></div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, query, where, orderBy, limitToLast,
+  onSnapshot, serverTimestamp, arrayUnion, arrayRemove, writeBatch, getCountFromServer, Timestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ============================================================
+   ★ Firebase設定：天才がここに埋め込みます（みんな共通）
+   ============================================================ */
+const EMBEDDED_CONFIG = {
+  apiKey: "AIzaSyCx_bpODz3jp0-hvfGo4sv-QHiH05BJtOI",
+  authDomain: "company-chat-add3d.firebaseapp.com",
+  projectId: "company-chat-add3d",
+  storageBucket: "company-chat-add3d.firebasestorage.app",
+  messagingSenderId: "4330621519",
+  appId: "1:4330621519:web:cc26c511cc9c4a2921f83a"
+};
+
+const $ = id => document.getElementById(id);
+const COLORS = ["#f59e0b","#ef4444","#8b5cf6","#3b82f6","#06b6d4","#ec4899","#22c55e","#f97316","#6366f1","#14b8a6"];
+const STAMPS = ["👍","🙏","😊","😂","🎉","👏","💪","🙇","😅","😢","❤️","🔥","✅","👀","☕","🍺","🚗","📦","⏰","🆗","🆖","💤","🌸","⭐"];
+const REACTS = {like:"👍",love:"❤️",laugh:"😂",ok:"🆗",thanks:"🙏"};
+
+let cfg = EMBEDDED_CONFIG.apiKey ? EMBEDDED_CONFIG : JSON.parse(localStorage.getItem("chatCfg") || "null");
+if (!cfg || !cfg.apiKey) {
+  $("setupBox").classList.remove("hidden");
+  $("cfgSave").onclick = () => {
+    const t = $("cfgInput").value;
+    const pick = k => { const m = t.match(new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']')); return m ? m[1] : ""; };
+    const c = { apiKey:pick("apiKey"), authDomain:pick("authDomain"), projectId:pick("projectId"),
+      storageBucket:pick("storageBucket"), messagingSenderId:pick("messagingSenderId"), appId:pick("appId") };
+    if (!c.apiKey || !c.projectId) { $("cfgErr").textContent = "apiKey と projectId が見つかりません。まるごと貼ってください。"; return; }
+    localStorage.setItem("chatCfg", JSON.stringify(c));
+    location.reload();
+  };
+  throw new Error("config not set");
+}
+
+const app = initializeApp(cfg);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let me = null;            // {uid,name,loginId,isAdmin,approved,color}
+let users = {};           // uid -> profile
+let rooms = [];           // room docs
+let tab = "talks";
+let currentRoom = null;
+let unsub = [];
+let replyTo = null;
+let soundOn = localStorage.getItem("chatSound") !== "off";
+let firstRoomsLoad = true;
+
+const colorOf = uid => { let h=0; for (const ch of uid) h=(h*31+ch.charCodeAt(0))>>>0; return COLORS[h%COLORS.length]; };
+const esc = s => (s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tsMs = t => t?.toMillis ? t.toMillis() : (t?.seconds ? t.seconds*1000 : null);
+function fmtTime(ms){ if(!ms) return ""; const d=new Date(ms); return d.getHours()+":"+String(d.getMinutes()).padStart(2,"0"); }
+function fmtDay(ms){ const d=new Date(ms), n=new Date();
+  const same=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+  if(same(d,n)) return "今日"; const y=new Date(n-864e5); if(same(d,y)) return "昨日";
+  return `${d.getMonth()+1}/${d.getDate()}`; }
+function avatarHtml(u, extra=""){ const name=u?.name||"?";
+  return `<div class="avatar" style="background:${u?.color||colorOf(u?.uid||name)}">${esc(name.slice(0,1))}${extra}</div>`; }
+function beep(){ if(!soundOn) return; try{ const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=880; o.connect(g); g.connect(ctx.destination);
+  g.gain.setValueAtTime(.12,ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.35);
+  o.start(); o.stop(ctx.currentTime+.35);}catch(e){} }
+
+/* ================= 認証 ================= */
+let mode = "register";
+$("toggleBtn").onclick = () => {
+  mode = mode === "register" ? "login" : "register";
+  $("nameField").classList.toggle("hidden", mode === "login");
+  $("mainBtn").textContent = mode === "register" ? "新規登録して始める" : "ログイン";
+  $("toggleBtn").textContent = mode === "register" ? "すでに登録済みの方はログイン" : "はじめての方は新規登録";
+  $("authErr").textContent = "";
+};
+const emailOf = id => id.trim().toLowerCase().replace(/[^a-z0-9._-]/g,"") + "@company-chat.local";
+
+$("mainBtn").onclick = async () => {
+  const id = $("inId").value.trim(), pw = $("inPw").value, name = $("inName").value.trim();
+  $("authErr").textContent = "";
+  if (!/^[a-zA-Z0-9._-]{2,}$/.test(id)) return $("authErr").textContent = "IDは半角英数字2文字以上で入力してください。";
+  if (pw.length < 6) return $("authErr").textContent = "パスワードは6文字以上にしてください。";
+  if (mode === "register" && !name) return $("authErr").textContent = "名前を入力してください。";
+  $("mainBtn").disabled = true;
+  try {
+    if (mode === "register") {
+      const cred = await createUserWithEmailAndPassword(auth, emailOf(id), pw);
+      await createProfile(cred.user.uid, name, id.toLowerCase());
+    } else {
+      await signInWithEmailAndPassword(auth, emailOf(id), pw);
+    }
+  } catch (e) {
+    $("authErr").textContent =
+      e.code === "auth/email-already-in-use" ? "そのIDは使われています。ログインするか、別のIDにしてください。" :
+      e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" || e.code === "auth/user-not-found"
+        ? "IDかパスワードが違います。" :
+      e.code === "auth/operation-not-allowed" ? "Firebase側で「メール/パスワード」ログインが有効になっていません。" :
+      "エラー：" + (e.message || e.code);
+  } finally { $("mainBtn").disabled = false; }
+};
+
+async function createProfile(uid, name, loginId) {
+  const setupRef = doc(db, "meta", "setup");
+  const setup = await getDoc(setupRef);
+  const isFirst = !setup.exists();
+  if (isFirst) await setDoc(setupRef, { adminUid: uid, createdAt: serverTimestamp() });
+  await setDoc(doc(db, "users", uid), {
+    name, loginId, color: colorOf(uid),
+    approved: isFirst, isAdmin: isFirst,
+    createdAt: serverTimestamp(), lastSeen: serverTimestamp()
+  });
+}
+
+$("pendingLogout").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async user => {
+  unsub.forEach(f => f()); unsub = [];
+  if (!user) {
+    me = null;
+    $("auth").classList.remove("hidden"); $("app").classList.add("hidden");
+    $("loginBox").classList.remove("hidden"); $("pendingBox").classList.add("hidden");
+    document.body.classList.remove("inChat");
+    return;
+  }
+  // 自分のプロフィールを監視（承認されたら自動で入る）
+  unsub.push(onSnapshot(doc(db, "users", user.uid), async snap => {
+    if (!snap.exists()) {
+      // プロフィール未作成（承認却下後など）→ 名前入力に戻す
+      $("auth").classList.remove("hidden"); $("app").classList.add("hidden");
+      $("loginBox").classList.remove("hidden"); $("pendingBox").classList.add("hidden");
+      $("authErr").textContent = "プロフィールがありません。名前を入れて「新規登録」ではなく、管理者に確認してください。";
+      return;
+    }
+    me = { uid: user.uid, ...snap.data() };
+    if (!me.approved) {
+      $("auth").classList.remove("hidden"); $("app").classList.add("hidden");
+      $("loginBox").classList.add("hidden"); $("pendingBox").classList.remove("hidden");
+      return;
+    }
+    if ($("app").classList.contains("hidden")) startApp();
+    renderMe(); renderList();
+  }));
+});
+
+function startApp() {
+  $("auth").classList.add("hidden"); $("app").classList.remove("hidden");
+  heartbeat(); setInterval(heartbeat, 60000);
+  unsub.push(onSnapshot(collection(db, "users"), snap => {
+    users = {}; snap.forEach(d => users[d.id] = { uid: d.id, ...d.data() });
+    renderList(); if (currentRoom) renderChatHead();
+  }));
+  unsub.push(onSnapshot(query(collection(db, "rooms"), where("members", "array-contains", me.uid)), snap => {
+    const prev = rooms;
+    rooms = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a,b) => (tsMs(b.updatedAt)||0) - (tsMs(a.updatedAt)||0));
+    if (!firstRoomsLoad) {
+      for (const r of rooms) {
+        const p = prev.find(x => x.id === r.id);
+        if (r.lastSender && r.lastSender !== me.uid && (!p || tsMs(r.updatedAt) !== tsMs(p.updatedAt))
+            && r.id !== currentRoom?.id) beep();
+      }
+    }
+    firstRoomsLoad = false;
+    if (currentRoom) currentRoom = rooms.find(r => r.id === currentRoom.id) || currentRoom;
+    renderList();
+  }));
+}
+async function heartbeat(){ if (me) try{ await updateDoc(doc(db,"users",me.uid), { lastSeen: serverTimestamp() }); }catch(e){} }
+
+/* ================= 一覧 ================= */
+$("tabTalks").onclick = () => { tab="talks"; syncTabs(); renderList(); };
+$("tabFriends").onclick = () => { tab="friends"; syncTabs(); renderList(); };
+function syncTabs(){ $("tabTalks").classList.toggle("on", tab==="talks"); $("tabFriends").classList.toggle("on", tab==="friends"); }
+$("search").oninput = renderList;
+$("soundBtn").textContent = soundOn ? "🔔" : "🔕";
+$("soundBtn").onclick = () => { soundOn=!soundOn; localStorage.setItem("chatSound", soundOn?"on":"off");
+  $("soundBtn").textContent = soundOn?"🔔":"🔕"; if(soundOn) beep(); };
+
+function roomTitle(r){
+  if (r.type === "group") return r.name || "グループ";
+  const other = r.members.find(m => m !== me.uid);
+  return users[other]?.name || "（退会した人）";
+}
+function roomAvatar(r){
+  if (r.type === "group") return `<div class="avatar" style="background:#64748b">👥</div>`;
+  const other = r.members.find(m => m !== me.uid);
+  return avatarHtml(users[other] || {name:"?",uid:other||"x"}, isOnline(users[other]) ? '<span class="dot"></span>' : "");
+}
+const isOnline = u => u && tsMs(u.lastSeen) && Date.now() - tsMs(u.lastSeen) < 150000;
+const pins = () => JSON.parse(localStorage.getItem("chatPins") || "[]");
+
+async function renderList(){
+  if (!me?.approved) return;
+  const q = $("search").value.trim();
+  const pending = Object.values(users).filter(u => !u.approved);
+  $("tabFriends").innerHTML = "友だち" + (me.isAdmin && pending.length ? `<span class="bdg">${pending.length}</span>` : "");
+  const totalUnread = rooms.filter(r => isUnread(r)).length;
+  $("tabTalks").innerHTML = "トーク" + (totalUnread ? `<span class="bdg">${totalUnread}</span>` : "");
+
+  if (tab === "friends") {
+    let html = "";
+    if (me.isAdmin && pending.length) {
+      html += `<div class="empty" style="padding:14px 16px 4px;text-align:left;font-weight:800;color:var(--ink)">⏳ 承認待ち（${pending.length}人）</div>`;
+      html += pending.map(u => `<div class="row">${avatarHtml(u)}
+        <div class="rowMain"><div class="rowName">${esc(u.name)}</div><div class="rowSub">ID: ${esc(u.loginId||"")}</div></div>
+        <button class="miniBtn" data-approve="${u.uid}">承認</button>
+        <button class="miniBtn red" data-reject="${u.uid}">却下</button></div>`).join("");
+    }
+    const friends = Object.values(users).filter(u => u.approved && u.uid !== me.uid)
+      .filter(u => !q || u.name.includes(q))
+      .sort((a,b) => a.name.localeCompare(b.name, "ja"));
+    html += friends.length ? friends.map(u => `<button class="row" data-dm="${u.uid}">${avatarHtml(u, isOnline(u)?'<span class="dot"></span>':"")}
+      <div class="rowMain"><div class="rowName">${esc(u.name)}${u.isAdmin?'<span class="tag admin">管理者</span>':""}</div>
+      <div class="rowSub">${isOnline(u) ? "🟢 オンライン" : "ID: " + esc(u.loginId||"")}</div></div></button>`).join("")
+      : `<div class="empty">まだ他のメンバーがいません。<br>このアプリのURLを社内に共有して、<br>登録してもらってください。</div>`;
+    $("list").innerHTML = html;
+    $("list").querySelectorAll("[data-dm]").forEach(b => b.onclick = () => openDm(b.dataset.dm));
+    $("list").querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => {
+      await updateDoc(doc(db,"users",b.dataset.approve), { approved:true }); });
+    $("list").querySelectorAll("[data-reject]").forEach(b => b.onclick = async () => {
+      if (confirm("この人の登録を却下しますか？")) await deleteDoc(doc(db,"users",b.dataset.reject)); });
+    return;
+  }
+
+  const pinList = pins();
+  const list = rooms.filter(r => !q || roomTitle(r).includes(q) || (r.lastMessage||"").includes(q))
+    .sort((a,b) => (pinList.includes(b.id)-pinList.includes(a.id)) || (tsMs(b.updatedAt)||0)-(tsMs(a.updatedAt)||0));
+  $("list").innerHTML = list.length ? list.map(r => {
+    const unread = isUnread(r);
+    return `<button class="row ${currentRoom?.id===r.id?"on":""}" data-room="${r.id}">${roomAvatar(r)}
+      <div class="rowMain"><div class="rowName">${pinList.includes(r.id)?"📌":""}${esc(roomTitle(r))}
+      ${r.type==="group"?`<span class="tag">${r.members.length}人</span>`:""}</div>
+      <div class="rowSub">${esc(r.lastMessage || "まだメッセージがありません")}</div></div>
+      <div class="rowMeta"><div class="rowTime">${fmtDay(tsMs(r.updatedAt)||Date.now())} ${fmtTime(tsMs(r.updatedAt))}</div>
+      ${unread?`<span class="unread" data-unread="${r.id}">新着</span>`:""}</div></button>`;
+  }).join("") : `<div class="empty">トークがまだありません。<br>「友だち」から相手を選ぶか、<br>右上の 👥 でグループを作ってください。</div>`;
+  $("list").querySelectorAll("[data-room]").forEach(b => b.onclick = () => openRoom(b.dataset.room));
+  // 未読件数（小規模前提で都度集計）
+  for (const el of $("list").querySelectorAll("[data-unread]")) {
+    const r = rooms.find(x => x.id === el.dataset.unread);
+    try {
+      const since = r.reads?.[me.uid] || Timestamp.fromMillis(0);
+      const c = await getCountFromServer(query(collection(db,"rooms",r.id,"messages"), where("createdAt",">",since)));
+      el.textContent = Math.min(c.data().count, 99) || "新着";
+    } catch(e){}
+  }
+}
+function isUnread(r){
+  if (!r.lastSender || r.lastSender === me.uid) return false;
+  const read = tsMs(r.reads?.[me.uid]) || 0;
+  return (tsMs(r.updatedAt) || 0) > read;
+}
+function renderMe(){
+  if (!me) return;
+  $("meBar").innerHTML = `${avatarHtml(me)}<div style="flex:1"><b>${esc(me.name)}</b>
+    ${me.isAdmin?'<span class="tag admin">管理者</span>':""}<div style="font-size:12px;color:var(--sub)">ID: ${esc(me.loginId||"")}</div></div>
+    <button class="miniBtn gray" id="logoutBtn">ログアウト</button>`;
+  $("logoutBtn").onclick = () => { if (confirm("ログアウトしますか？")) signOut(auth); };
+}
+
+/* ================= ルーム ================= */
+async function openDm(otherUid){
+  const existing = rooms.find(r => r.type==="dm" && r.members.includes(otherUid));
+  if (existing) return openRoom(existing.id);
+  const ref = await addDoc(collection(db,"rooms"), {
+    type:"dm", members:[me.uid, otherUid], createdBy:me.uid,
+    lastMessage:"", lastSender:"", reads:{}, createdAt:serverTimestamp(), updatedAt:serverTimestamp()
+  });
+  openRoom(ref.id);
+}
+$("newGroupBtn").onclick = () => {
+  const friends = Object.values(users).filter(u => u.approved && u.uid !== me.uid);
+  if (!friends.length) return alert("グループに入れるメンバーがまだいません。");
+  const picked = new Set();
+  showSheet(`<h2>👥 グループを作る</h2>
+    <div class="field"><label>グループ名</label><input id="gName" placeholder="例：現場連絡"></div>
+    <div class="field"><label>メンバーを選ぶ</label></div>
+    ${friends.map(u=>`<button class="pickRow" data-pick="${u.uid}">${avatarHtml(u)}
+      <span><b>${esc(u.name)}</b></span><span class="check" id="chk-${u.uid}">✓</span></button>`).join("")}
+    <div class="err" id="gErr"></div>
+    <button class="btn" id="gCreate">グループを作る</button>
+    <button class="btn sub" onclick="document.getElementById('modal').classList.add('hidden')">キャンセル</button>`);
+  $("sheet").querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+    const uid = b.dataset.pick;
+    picked.has(uid) ? picked.delete(uid) : picked.add(uid);
+    $("chk-"+uid).classList.toggle("on", picked.has(uid));
+  });
+  $("gCreate").onclick = async () => {
+    const name = $("gName").value.trim();
+    if (!name) return $("gErr").textContent = "グループ名を入力してください。";
+    if (!picked.size) return $("gErr").textContent = "メンバーを1人以上選んでください。";
+    const ref = await addDoc(collection(db,"rooms"), {
+      type:"group", name, members:[me.uid, ...picked], createdBy:me.uid,
+      lastMessage:"", lastSender:"", reads:{}, createdAt:serverTimestamp(), updatedAt:serverTimestamp()
+    });
+    hideSheet(); openRoom(ref.id);
+  };
+};
+function showSheet(html){ $("sheet").innerHTML = html; $("modal").classList.remove("hidden"); }
+function hideSheet(){ $("modal").classList.add("hidden"); }
+$("modal").onclick = e => { if (e.target === $("modal")) hideSheet(); };
+
+let unsubMsgs = null;
+function openRoom(roomId){
+  currentRoom = rooms.find(r => r.id === roomId) || { id: roomId, members:[], type:"dm" };
+  document.body.classList.add("inChat");
+  $("noRoom").classList.add("hidden");
+  $("chatMain").classList.remove("hidden");
+  renderChatHead(); renderList();
+  if (unsubMsgs) unsubMsgs();
+  $("msgs").innerHTML = `<div class="empty" style="color:#fff">読み込み中…</div>`;
+  unsubMsgs = onSnapshot(
+    query(collection(db,"rooms",roomId,"messages"), orderBy("createdAt","asc"), limitToLast(300)),
+    snap => {
+      const msgs = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      renderMsgs(msgs);
+      markRead(roomId, msgs);
+    },
+    err => { $("msgs").innerHTML = `<div class="empty" style="color:#fff">読み込めませんでした：${esc(err.message)}</div>`; }
+  );
+}
+$("backBtn").onclick = () => { document.body.classList.remove("inChat"); currentRoom = null; renderList(); };
+
+function renderChatHead(){
+  if (!currentRoom) return;
+  const r = rooms.find(x => x.id === currentRoom.id) || currentRoom;
+  const sub = r.type === "group"
+    ? r.members.map(m => users[m]?.name || "?").join("、")
+    : (() => { const o = users[r.members.find(m=>m!==me.uid)]; return isOnline(o) ? "🟢 オンライン" : ""; })();
+  $("chatTitle").innerHTML = `${esc(roomTitle(r))} <span id="chatSub">${esc(sub)}</span>`;
+  $("chatTitle").onclick = () => {
+    const pinList = pins(); const i = pinList.indexOf(r.id);
+    i >= 0 ? pinList.splice(i,1) : pinList.push(r.id);
+    localStorage.setItem("chatPins", JSON.stringify(pinList)); renderList();
+    alert(i >= 0 ? "ピン留めを外しました" : "📌 トーク一覧の上にピン留めしました");
+  };
+}
+$("roomSearchBtn").onclick = () => {
+  const q = prompt("このトーク内を検索（空欄で解除）");
+  if (q === null) return;
+  document.querySelectorAll(".msgRow").forEach(row => {
+    row.style.display = !q || row.textContent.includes(q) ? "" : "none";
+  });
+};
+
+async function markRead(roomId, msgs){
+  try { await updateDoc(doc(db,"rooms",roomId), { [`reads.${me.uid}`]: serverTimestamp() }); } catch(e){}
+  const targets = msgs.filter(m => m.senderId !== me.uid && !(m.readBy||[]).includes(me.uid));
+  if (!targets.length) return;
+  const batch = writeBatch(db);
+  targets.slice(-100).forEach(m =>
+    batch.update(doc(db,"rooms",roomId,"messages",m.id), { readBy: arrayUnion(me.uid) }));
+  try { await batch.commit(); } catch(e){}
+}
+
+/* ================= メッセージ表示 ================= */
+function renderMsgs(msgs){
+  const box = $("msgs");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 220;
+  let html = "", lastDay = "";
+  for (const m of msgs) {
+    const ms = tsMs(m.createdAt) || Date.now();
+    const day = fmtDay(ms) + " " + new Date(ms).getDate();
+    if (day !== lastDay) { html += `<div class="dateSep"><span>${fmtDay(ms)}</span></div>`; lastDay = day; }
+    const mine = m.senderId === me.uid;
+    const sender = users[m.senderId] || { name: m.senderName || "?", uid: m.senderId };
+    const readCount = (m.readBy || []).filter(u => u !== me.uid).length;
+    const isGroup = currentRoom?.type === "group";
+    let body;
+    if (m.deleted) body = `<span class="deleted">メッセージを取り消しました</span>`;
+    else if (m.type === "stamp") body = esc(m.text);
+    else if (m.type === "image") body = `<img src="${m.imageData}" alt="写真">` + (m.text ? `<div>${esc(m.text)}</div>` : "");
+    else body = esc(m.text);
+    const quote = m.replyTo ? `<div class="replyQuote"><b>${esc(m.replyTo.name)}</b>\n${esc(m.replyTo.text)}</div>` : "";
+    const reacts = Object.entries(m.reactions || {})
+      .filter(([,v]) => v?.length)
+      .map(([k,v]) => `<button class="react ${v.includes(me.uid)?"mine":""}" data-react="${m.id}:${k}">${REACTS[k]||k} ${v.length}</button>`).join("");
+    html += `<div class="msgRow ${mine?"me":""}">
+      ${mine ? "" : avatarHtml(sender)}
+      <div class="bubbleWrap">
+        ${!mine && isGroup ? `<div class="senderName">${esc(sender.name)}</div>` : ""}
+        <div class="bubble ${m.type==="stamp" && !m.deleted ? "stamp":""}">${m.deleted ? body : quote + body}</div>
+        ${reacts ? `<div class="reacts">${reacts}</div>` : ""}
+        <div class="msgMeta">
+          ${mine && readCount ? `<span>既読${isGroup ? " " + readCount : ""}</span>` : ""}
+          <span>${fmtTime(ms)}</span>
+          <span class="msgActions">
+            <button data-reply="${m.id}" title="返信">↩️</button>
+            <button data-reactpick="${m.id}" title="リアクション">😊</button>
+            ${mine && !m.deleted ? `<button data-del="${m.id}" title="取消">🗑</button>` : ""}
+          </span>
+        </div>
+      </div>
+    </div>`;
+  }
+  box.innerHTML = html || `<div class="empty" style="color:#fff">最初のメッセージを送ってみましょう 💬</div>`;
+  if (nearBottom || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+
+  const byId = Object.fromEntries(msgs.map(m => [m.id, m]));
+  box.querySelectorAll("[data-reply]").forEach(b => b.onclick = () => {
+    const m = byId[b.dataset.reply];
+    replyTo = { id:m.id, name: users[m.senderId]?.name || m.senderName || "?", 
+      text: m.type==="image" ? "🖼️ 写真" : (m.text||"").slice(0,80) };
+    $("replyText").textContent = `${replyTo.name}：${replyTo.text}`;
+    $("replyBar").classList.remove("hidden"); $("input").focus();
+  });
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("このメッセージを取り消しますか？")) return;
+    await updateDoc(doc(db,"rooms",currentRoom.id,"messages",b.dataset.del),
+      { deleted:true, text:"", imageData:"" });
+  });
+  box.querySelectorAll("[data-react]").forEach(b => b.onclick = () => {
+    const [mid, key] = b.dataset.react.split(":"); toggleReact(byId[mid], key);
+  });
+  box.querySelectorAll("[data-reactpick]").forEach(b => b.onclick = () => {
+    const m = byId[b.dataset.reactpick];
+    showSheet(`<h2>リアクション</h2><div style="display:flex;gap:8px;justify-content:center;padding:8px 0 16px">
+      ${Object.entries(REACTS).map(([k,v])=>`<button style="font-size:36px;padding:10px" data-rk="${k}">${v}</button>`).join("")}</div>`);
+    $("sheet").querySelectorAll("[data-rk]").forEach(x => x.onclick = () => { toggleReact(m, x.dataset.rk); hideSheet(); });
+  });
+}
+async function toggleReact(m, key){
+  const has = (m.reactions?.[key] || []).includes(me.uid);
+  await updateDoc(doc(db,"rooms",currentRoom.id,"messages",m.id),
+    { [`reactions.${key}`]: has ? arrayRemove(me.uid) : arrayUnion(me.uid) });
+}
+$("replyCancel").onclick = () => { replyTo = null; $("replyBar").classList.add("hidden"); };
+
+/* ================= 送信 ================= */
+async function sendMessage({ text = "", type = "text", imageData = "" }){
+  if (!currentRoom) return;
+  const roomId = currentRoom.id;
+  await addDoc(collection(db,"rooms",roomId,"messages"), {
+    senderId: me.uid, senderName: me.name, text, type, imageData,
+    replyTo: replyTo || null, readBy: [me.uid], reactions: {},
+    createdAt: serverTimestamp()
+  });
+  const preview = type === "image" ? "🖼️ 写真" : type === "stamp" ? text : text;
+  await updateDoc(doc(db,"rooms",roomId), {
+    lastMessage: (currentRoom.type==="group" ? me.name + "：" : "") + preview.slice(0,60),
+    lastSender: me.uid, updatedAt: serverTimestamp(),
+    [`reads.${me.uid}`]: serverTimestamp()
+  });
+  replyTo = null; $("replyBar").classList.add("hidden");
+  $("msgs").dataset.init = "";
+}
+const input = $("input");
+input.addEventListener("input", () => {
+  $("sendBtn").disabled = !input.value.trim();
+  input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px";
+});
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && innerWidth > 760) {
+    e.preventDefault(); $("sendBtn").click();
+  }
+});
+$("sendBtn").onclick = async () => {
+  const text = input.value.trim(); if (!text) return;
+  input.value = ""; input.style.height = "auto"; $("sendBtn").disabled = true;
+  try { await sendMessage({ text }); } catch(e){ alert("送信できませんでした：" + e.message); input.value = text; }
+  input.focus();
+};
+/* スタンプ */
+$("stampPanel").innerHTML = STAMPS.map(s => `<button data-stamp="${s}">${s}</button>`).join("");
+$("stampBtn").onclick = () => $("stampPanel").classList.toggle("hidden");
+$("stampPanel").querySelectorAll("[data-stamp]").forEach(b => b.onclick = async () => {
+  $("stampPanel").classList.add("hidden");
+  try { await sendMessage({ text: b.dataset.stamp, type: "stamp" }); } catch(e){ alert("送信できませんでした：" + e.message); }
+});
+/* 写真（自動で縮小して送る） */
+$("photoBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  try {
+    const dataUrl = await shrinkImage(file);
+    await sendMessage({ type: "image", imageData: dataUrl });
+  } catch(err){ alert("写真を送れませんでした：" + err.message); }
+};
+function shrinkImage(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let size = 900, quality = 0.72;
+      const attempt = () => {
+        const scale = Math.min(1, size / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const url = c.toDataURL("image/jpeg", quality);
+        if (url.length > 650000 && size > 420) { size -= 160; quality -= 0.08; return attempt(); }
+        resolve(url);
+      };
+      attempt();
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+</script>
+</body>
+</html>
