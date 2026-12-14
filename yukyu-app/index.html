@@ -111,7 +111,7 @@
       </tr></thead>
       <tbody id="calBody"></tbody>
     </table>
-    <p style="font-size:13px;color:#666;margin:10px 0 0;">② カレンダーの日付をタップ → 開いた画面のリストから名前を選んで、全日有休／午前半休／午後半休（オレンジ色）／遅刻（黄色）／欠勤（ピンク色）を選んで登録。半休は0.5日、遅刻は3回で有給1日として集計します。欠勤は記録だけで有給には数えません。<br>登録済みの名前をタップすると、その人の記録をそのまま編集・取り消しできます。</p>
+    <p style="font-size:13px;color:#666;margin:10px 0 0;">② カレンダーの日付をタップ → 開いた画面のリストから名前を選んで、全日有休／午前半休／午後半休（オレンジ色）／遅刻（黄色）／欠勤（ピンク色）を選んで登録。半休は0.5日、遅刻は1回で有給1日として集計します。欠勤は記録だけで有給には数えません。<br>登録済みの名前をタップすると、その人の記録をそのまま編集・取り消しできます。</p>
   </section>
 
   <section class="card">
@@ -131,7 +131,7 @@
     </div>
   </section>
 </main>
-<footer>有休管理アプリ　バージョン8（タブレット版）<br>データはこのタブレットの中に保存されます</footer>
+<footer>有休管理アプリ　バージョン9（タブレット版）<br>データはこのタブレットの中に保存されます</footer>
 
 <!-- 有休入力ダイアログ -->
 <div class="overlay" id="leaveOverlay">
@@ -147,7 +147,7 @@
       <button class="kindbtn" data-kind="late">遅刻</button>
       <button class="kindbtn" data-kind="absent">欠勤</button>
     </div>
-    <p style="font-size:13px;color:#555;margin:0 0 12px;">遅刻は3回で有給1日に数えます。欠勤は記録だけで有給には数えません。</p>
+    <p style="font-size:13px;color:#555;margin:0 0 12px;">遅刻は1回で有給1日に数えます。欠勤は記録だけで有給には数えません。</p>
     <input type="text" id="dlgMemo" placeholder="メモ（任意）">
     <div class="actions">
       <button class="btn primary" id="dlgSave">登録する</button>
@@ -197,7 +197,8 @@
   var KEY = "yukyuTabletV1";
   var KIND_LABEL = { full: "全日", am: "午前", pm: "午後", late: "遅", absent: "欠" };
   var KIND_LIST_LABEL = { full: "全日", am: "午前半休", pm: "午後半休", late: "遅刻", absent: "欠勤" };
-  var KIND_VALUE = { full: 1, am: 0.5, pm: 0.5, late: 0, absent: 0 };
+  // 取得日数への換算。遅刻は1回で有給1日、欠勤は数えない
+  var KIND_VALUE = { full: 1, am: 0.5, pm: 0.5, late: 1, absent: 0 };
   var DOW_LABEL = ["日", "月", "火", "水", "木", "金", "土"];
 
   function seed(){
@@ -241,19 +242,6 @@
     });
     return n;
   }
-  function lateCountUpTo(mid, year, month){
-    // その年の1月から month（0〜11）月末までの遅刻累計。month が負なら0
-    if (month < 0) return 0;
-    var n = 0;
-    data.leaves.forEach(function(l){
-      if (l.memberId !== mid || l.kind !== "late") return;
-      var p = l.date.split("-");
-      if (parseInt(p[0], 10) !== year) return;
-      if (parseInt(p[1], 10) - 1 > month) return;
-      n++;
-    });
-    return n;
-  }
   function totalFor(mid, year, month){
     var sum = 0;
     data.leaves.forEach(function(l){
@@ -263,13 +251,6 @@
       if (month !== null && parseInt(p[1], 10) - 1 !== month) return;
       sum += KIND_VALUE[l.kind] || 0;
     });
-    // 遅刻は3回で有給1日。年間は floor(年内遅刻/3)、月間は年内累計で
-    // 3回目・6回目…に達した月に1日を計上する
-    if (month === null) {
-      sum += Math.floor(countKind(mid, year, "late") / 3);
-    } else {
-      sum += Math.floor(lateCountUpTo(mid, year, month) / 3) - Math.floor(lateCountUpTo(mid, year, month - 1) / 3);
-    }
     return sum;
   }
   function fmtDays(v){ return (Math.round(v * 10) / 10).toString().replace(/\.0$/, "") + "日"; }
@@ -293,13 +274,12 @@
     var mSum = totalFor(selectedId, viewYear, viewMonth);
     var ySum = totalFor(selectedId, viewYear, null);
     var lateN = countKind(selectedId, viewYear, "late");
-    var lateDays = Math.floor(lateN / 3);
-    var lateNext = 3 - (lateN % 3);
+    var lateDays = lateN;
     var absentN = countKind(selectedId, viewYear, "absent");
     el.innerHTML =
       "<div class='stat'><div class='label'>" + memberName(selectedId) + " さん ・ " + viewYear + "年" + (viewMonth + 1) + "月の取得</div><div class='value'>" + fmtDays(mSum) + "</div></div>" +
       "<div class='stat'><div class='label'>" + memberName(selectedId) + " さん ・ " + viewYear + "年の取得</div><div class='value'>" + fmtDays(ySum) + "</div></div>" +
-      "<div class='stat'><div class='label'>遅刻 ・ " + viewYear + "年（3回で有給1日）</div><div class='value'>" + lateN + "回</div><div class='label'>有給換算 " + lateDays + "日／あと" + lateNext + "回で" + (lateDays ? "次の" : "") + "1日</div></div>" +
+      "<div class='stat'><div class='label'>遅刻 ・ " + viewYear + "年（1回で有給1日）</div><div class='value'>" + lateN + "回</div><div class='label'>有給換算 " + lateDays + "日</div></div>" +
       "<div class='stat'><div class='label'>欠勤 ・ " + viewYear + "年（有給には数えません）</div><div class='value'>" + absentN + "回</div></div>";
   }
 
